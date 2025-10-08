@@ -16,8 +16,10 @@ class Fan extends StatefulWidget {
   State<Fan> createState() => _FanState();
 }
 
-class _FanState extends State<Fan> {
+class _FanState extends State<Fan> with SingleTickerProviderStateMixin {
   late Future<bool> _fanStateFuture;
+  late AnimationController _rotationController;
+  bool _isFanOn = false;
 
   Future<bool> fetchFanState() async {
     // Simulate a 1-second delay and return dummy state (e.g., OFF)
@@ -28,7 +30,19 @@ class _FanState extends State<Fan> {
   @override
   void initState() {
     super.initState();
-    _fanStateFuture = fetchFanState();
+    _rotationController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 800),
+    );
+    _fanStateFuture = fetchFanState().then((value) {
+      _isFanOn = value;
+      if (_isFanOn) {
+        _rotationController.repeat();
+      } else {
+        _rotationController.stop();
+      }
+      return value;
+    });
   }
 
   @override
@@ -51,7 +65,7 @@ class _FanState extends State<Fan> {
             ),
           );
         } else {
-          bool isFanOn = snapshot.data ?? false;
+          bool isFanOn = _isFanOn;
 
           return Container(
             height: widget.height,
@@ -115,10 +129,30 @@ class _FanState extends State<Fan> {
                     Center(
                       child: Padding(
                         padding: const EdgeInsets.symmetric(vertical: 20),
-                        child: Icon(
-                          Icons.wind_power,
-                          size: iconSize,
-                          color: app_icons_color,
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            Icon(
+                              Icons.wind_power,
+                              size: iconSize,
+                              color: app_icons_color,
+                            ),
+                            if (_isFanOn)
+                              RotationTransition(
+                                turns: CurvedAnimation(
+                                  parent: _rotationController,
+                                  curve: Curves.linear,
+                                ),
+                                child: ClipPath(
+                                  clipper: _FanBladesClipper(),
+                                  child: Icon(
+                                    Icons.wind_power,
+                                    size: iconSize,
+                                    color: app_icons_color,
+                                  ),
+                                ),
+                              ),
+                          ],
                         ),
                       ),
                     ),
@@ -128,6 +162,14 @@ class _FanState extends State<Fan> {
                         final newState = newValue ? "ON" : "OFF";
                         // Simulate a 1-second delay instead of network call
                         await Future.delayed(const Duration(seconds: 1));
+                        setState(() {
+                          _isFanOn = newValue;
+                        });
+                        if (newValue) {
+                          _rotationController.repeat();
+                        } else {
+                          _rotationController.stop();
+                        }
                         debugPrint("Dummy toggle processed. Fan turned $newState.");
                       },
                     ),
@@ -177,4 +219,41 @@ class _FanState extends State<Fan> {
       ),
     );
   }
+
+  @override
+  void dispose() {
+    _rotationController.dispose();
+    super.dispose();
+  }
+}
+
+class _FanBladesClipper extends CustomClipper<Path> {
+  @override
+  Path getClip(Size size) {
+    final Path path = Path();
+    final double radius = size.width / 2;
+    final Offset center = Offset(size.width / 2, size.height / 2);
+
+    // Create 3 blade-like pie slices spaced evenly
+    for (int i = 0; i < 3; i++) {
+      final double startAngle = (i * 120) * 3.1415926535 / 180.0;
+      final double endAngle = startAngle + (60 * 3.1415926535 / 180.0);
+
+      final Path blade = Path();
+      blade.moveTo(center.dx, center.dy);
+      blade.arcTo(
+        Rect.fromCircle(center: center, radius: radius),
+        startAngle,
+        endAngle - startAngle,
+        false,
+      );
+      blade.close();
+      path.addPath(blade, Offset.zero);
+    }
+
+    return path;
+  }
+
+  @override
+  bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;
 }

@@ -4,10 +4,17 @@ import '../app_const.dart';
 import 'button_for_action.dart';
 import 'dart:math';
 
-class Light extends StatelessWidget {
+class Light extends StatefulWidget {
   final double height;
 
   const Light({super.key, required this.height});
+
+  @override
+  State<Light> createState() => _LightState();
+}
+
+class _LightState extends State<Light> {
+  bool isOn = false;
 
   @override
   Widget build(BuildContext context) {
@@ -16,7 +23,7 @@ class Light extends StatelessWidget {
     final screenWidth = MediaQuery.of(context).size.width;
     final iconSize = min(screenWidth * 0.23, 100).toDouble();
     return Container(
-      height: height,
+      height: widget.height,
       decoration: BoxDecoration(
         color: Color(0xFF2C2F36),
         border: Border.all(color: Color(0xFF3C3E46)),
@@ -31,16 +38,19 @@ class Light extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 20),
             child: Icon(
-              Icons.lightbulb_sharp,
+              isOn ? Icons.lightbulb : Icons.lightbulb_outline,
               size: iconSize,
-              color: app_icons_color,
+              color: isOn ? Colors.amber : app_icons_color,
             ),
           ),
           BlackWhiteSwitch(
-            initialState: false,
+            initialState: isOn,
             onToggle: (bool newValue) async {
               print("Switch toggled: $newValue");
               await Future.delayed(const Duration(seconds: 1));
+              setState(() {
+                isOn = newValue;
+              });
             },
           ),
         ],
